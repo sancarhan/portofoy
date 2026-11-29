@@ -5,7 +5,6 @@ export const profile = {
   location: "Manisa, TR",
   openTo: "Junior backend / full-stack",
   email: "sancarhanyazilim@gmail.com",
-  phone: "+90 531 496 4765",
   github: "https://github.com/sancarhan",
   githubUser: "sancarhan",
   cv: "/Oguzhan_Sancar_CV.pdf",

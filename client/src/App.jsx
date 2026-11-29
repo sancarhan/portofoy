@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { profile as PROFILE, projects as PROJECTS } from "./data.js";
 
 function useApi(url) {
   const [state, set] = useState({ data: null, error: null, loading: true });
@@ -41,10 +42,18 @@ function useFx(dep) {
     const move = (e) => {
       root.style.setProperty("--mx", e.clientX + "px");
       root.style.setProperty("--my", e.clientY + "px");
+      root.style.setProperty("--px", ((e.clientX / innerWidth - 0.5) * 2).toFixed(3));
+      root.style.setProperty("--py", ((e.clientY / innerHeight - 0.5) * 2).toFixed(3));
     };
+    let raf = 0;
     const scroll = () => {
-      const h = root.scrollHeight - innerHeight;
-      root.style.setProperty("--progress", h > 0 ? scrollY / h : 0);
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const h = root.scrollHeight - innerHeight;
+        root.style.setProperty("--progress", h > 0 ? scrollY / h : 0);
+        root.style.setProperty("--sy", scrollY);
+      });
     };
     addEventListener("pointermove", move);
     addEventListener("scroll", scroll, { passive: true });
@@ -77,6 +86,27 @@ function Marquee() {
       </div>
     </div>
   );
+}
+
+function useRepos(user) {
+  const [state, set] = useState({ data: null, error: null, loading: true });
+  useEffect(() => {
+    let on = true;
+    fetch(`https://api.github.com/users/${user}/repos?per_page=100&sort=pushed`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("GitHub"))))
+      .then((list) => {
+        const data = list
+          .filter((x) => !x.fork)
+          .slice(0, 8)
+          .map((x) => ({ name: x.name, description: x.description, url: x.html_url, language: x.language, pushedAt: x.pushed_at }));
+        on && set({ data, error: null, loading: false });
+      })
+      .catch((error) => on && set({ data: null, error, loading: false }));
+    return () => {
+      on = false;
+    };
+  }, [user]);
+  return state;
 }
 
 const NAV = [
@@ -128,7 +158,7 @@ function JsonCard({ p }) {
   return (
     <figure
       className="code"
-      aria-label="Sunucudan gelen profil yanıtı"
+      aria-label="Profil özeti"
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width - 0.5;
@@ -138,7 +168,7 @@ function JsonCard({ p }) {
       onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
     >
       <figcaption>
-        <span className="get">GET</span> /api/profile <span className="ok">200 OK</span>
+        <span className="get">JSON</span> profil.json <span className="ok">hazır</span>
       </figcaption>
       <pre>
         <code>
@@ -186,7 +216,19 @@ function Hero({ p }) {
           </a>
         </div>
       </div>
-      {p && <JsonCard p={p} />}
+      <div className="stage">
+        <div className="portrait" style={{ "--d": 10, "--s": -0.05 }}>
+          <img src="/profile.png" alt="Oğuzhan Sancar" width="460" height="460" />
+        </div>
+        {[["Django", "f1", 34, -0.14], ["React", "f2", -42, -0.1], ["REST API", "f3", 26, -0.2], ["Python", "f4", -30, -0.07]].map(([t, c, d, sp]) => (
+          <span key={t} className={`float ${c}`} style={{ "--d": d, "--s": sp }}>
+            <b>{t}</b>
+          </span>
+        ))}
+        <div className="card-wrap" style={{ "--d": -18, "--s": 0.04 }}>
+          <JsonCard p={p} />
+        </div>
+      </div>
     </section>
   );
 }
@@ -284,7 +326,7 @@ const ago = (d) => {
 };
 
 function Github({ profile }) {
-  const { data, error, loading } = useApi("/api/repos");
+  const { data, error, loading } = useRepos(profile.githubUser);
   return (
     <section id="github" className="section">
       <h2>GitHub'da son çalıştıklarım</h2>
@@ -347,7 +389,6 @@ function Contact({ p }) {
           <li>
             <a href={`mailto:${p.email}`}>{p.email}</a>
           </li>
-         
           <li>
             <a href={p.github} target="_blank" rel="noreferrer">github.com/{p.githubUser}</a>
           </li>
@@ -384,10 +425,8 @@ function Contact({ p }) {
 }
 
 export default function App() {
-  const prof = useApi("/api/profile");
-  const projs = useApi("/api/projects");
-  const p = prof.data;
-  useFx(`${!!p}${!!projs.data}`);
+  const p = PROFILE;
+  useFx(0);
 
   return (
     <>
@@ -398,19 +437,14 @@ export default function App() {
       <main>
         <Hero p={p} />
         <Marquee />
-        {prof.error && (
-          <p className="note center">
-            API'ye bağlanılamadı. Sunucuyu çalıştırdığından emin ol: <code>npm run dev</code>
-          </p>
-        )}
-        {p && <About p={p} />}
-        {projs.data && p && <Projects list={projs.data} github={p.github} />}
-        {p && <Github profile={p} />}
-        {p && <Contact p={p} />}
+        <About p={p} />
+        <Projects list={PROJECTS} github={p.github} />
+        <Github profile={p} />
+        <Contact p={p} />
       </main>
       <footer className="footer">
         <span>© {new Date().getFullYear()} Oğuzhan Sancar</span>
-        <span>React, Vite ve Express ile yapıldı</span>
+        <span>React ve Vite ile yapıldı</span>
       </footer>
     </>
   );
