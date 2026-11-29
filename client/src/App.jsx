@@ -88,23 +88,25 @@ function Marquee() {
   );
 }
 
-// GitHub bölümünde göstermek istemediğin repoların adları (küçük harfle)
-const HIDDEN_REPOS = ["sancarhan", "portfoy", "portofoy"];
+// GitHub bölümünde gösterilecek repolar (GitHub'daki repo adıyla aynı yaz)
+const FEATURED_REPOS = ["React-BlogWebSite", "Vite-React-e-commerce-website-BACK-END"];
 
 function useRepos(user) {
   const [state, set] = useState({ data: null, error: null, loading: true });
   useEffect(() => {
     let on = true;
-    fetch(`https://api.github.com/users/${user}/repos?per_page=100&sort=pushed`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("GitHub"))))
-      .then((list) => {
-        const data = list
-          .filter((x) => !x.fork && !HIDDEN_REPOS.includes(x.name.toLowerCase()))
-          .slice(0, 8)
-          .map((x) => ({ name: x.name, description: x.description, url: x.html_url, language: x.language, pushedAt: x.pushed_at }));
-        on && set({ data, error: null, loading: false });
-      })
-      .catch((error) => on && set({ data: null, error, loading: false }));
+    Promise.all(
+      FEATURED_REPOS.map((name) =>
+        fetch(`https://api.github.com/repos/${user}/${name}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+          .then((x) =>
+            x
+              ? { name: x.name, description: x.description, url: x.html_url, language: x.language, pushedAt: x.pushed_at }
+              : { name, description: null, url: `https://github.com/${user}/${name}`, language: null, pushedAt: null }
+          )
+      )
+    ).then((data) => on && set({ data, error: null, loading: false }));
     return () => {
       on = false;
     };
@@ -349,7 +351,7 @@ function Github({ profile }) {
                 <span className="desc">{r.description || "Açıklama eklenmemiş"}</span>
                 <span className="meta">
                   {r.language && <span>{r.language}</span>}
-                  <span>{ago(r.pushedAt)}</span>
+                  {r.pushedAt && <span>{ago(r.pushedAt)}</span>}
                 </span>
               </a>
             </li>
