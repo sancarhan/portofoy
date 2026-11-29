@@ -88,6 +88,9 @@ function Marquee() {
   );
 }
 
+// GitHub bölümünde göstermek istemediğin repoların adları (küçük harfle)
+const HIDDEN_REPOS = ["sancarhan", "portfoy", "portofoy"];
+
 function useRepos(user) {
   const [state, set] = useState({ data: null, error: null, loading: true });
   useEffect(() => {
@@ -96,7 +99,7 @@ function useRepos(user) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("GitHub"))))
       .then((list) => {
         const data = list
-          .filter((x) => !x.fork)
+          .filter((x) => !x.fork && !HIDDEN_REPOS.includes(x.name.toLowerCase()))
           .slice(0, 8)
           .map((x) => ({ name: x.name, description: x.description, url: x.html_url, language: x.language, pushedAt: x.pushed_at }));
         on && set({ data, error: null, loading: false });
@@ -388,6 +391,9 @@ function Contact({ p }) {
         <ul className="links">
           <li>
             <a href={`mailto:${p.email}`}>{p.email}</a>
+          </li>
+          <li>
+            <a href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>
           </li>
           <li>
             <a href={p.github} target="_blank" rel="noreferrer">github.com/{p.githubUser}</a>
