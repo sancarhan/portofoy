@@ -88,25 +88,63 @@ function Marquee() {
   );
 }
 
-// GitHub bölümünde gösterilecek repolar (GitHub'daki repo adıyla aynı yaz)
+// Listenin en başında görünecek repolar (GitHub'daki adıyla yaz)
 const FEATURED_REPOS = ["React-BlogWebSite", "Vite-React-e-commerce-website-BACK-END"];
+// Listede görünmesini istemediğin repolar (CV ve profil repoları)
+const HIDDEN_REPOS = ["sancarhan", "portfoy", "portofoy"];
+// Kısa açıklamalar (repo adı küçük harfle yazılır)
+const REPO_NOTES = {
+  "react-blogwebsite": "React ve Vite ile blog sitesi: yazı paylaşma, kategori filtreleme ve yapay zeka destekli yazı ekleme.",
+  "vite-react-e-commerce-website-back-end": "React e-ticaret sitesinin back-end tarafı: ürün ve kategori verilerini sunan API.",
+  "react-e-book": "React ile geliştirilmiş e-kitap uygulaması.",
+  "react-sosyalmedyauygulamas-": "React ile geliştirilmiş sosyal medya uygulaması.",
+  "ai-fitness-app": "Yapay zeka destekli fitness uygulaması, TypeScript ile.",
+  "ai-thumbnail-olusturma-araci-react": "React ile yapay zeka destekli thumbnail oluşturma aracı.",
+  "vite-reactara-kiralama": "React (Vite) ve Node.js ile araç kiralama platformu: JWT ile giriş, araç listeleme ve rezervasyon.",
+  "react-jobportal": "React ile iş ilanları ve başvuru platformu.",
+};
+const note = (name, fallback) => REPO_NOTES[name.toLowerCase()] || fallback;
 
 function useRepos(user) {
   const [state, set] = useState({ data: null, error: null, loading: true });
   useEffect(() => {
     let on = true;
-    Promise.all(
-      FEATURED_REPOS.map((name) =>
-        fetch(`https://api.github.com/repos/${user}/${name}`)
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
-          .then((x) =>
-            x
-              ? { name: x.name, description: x.description, url: x.html_url, language: x.language, pushedAt: x.pushed_at }
-              : { name, description: null, url: `https://github.com/${user}/${name}`, language: null, pushedAt: null }
-          )
-      )
-    ).then((data) => on && set({ data, error: null, loading: false }));
+    fetch(`https://api.github.com/users/${user}/repos?per_page=100&sort=pushed`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("GitHub"))))
+      .then((list) => {
+        const featured = FEATURED_REPOS.map((n) => n.toLowerCase());
+        const rank = (x) => {
+          const i = featured.indexOf(x.name.toLowerCase());
+          return i === -1 ? 99 : i;
+        };
+        const data = list
+          .filter((x) => !x.fork && !HIDDEN_REPOS.includes(x.name.toLowerCase()))
+          .sort((a, b) => rank(a) - rank(b))
+          .slice(0, 10)
+          .map((x) => ({
+            name: x.name,
+            description: note(x.name, x.description),
+            url: x.html_url,
+            language: x.language,
+            pushedAt: x.pushed_at,
+          }));
+        on && set({ data, error: null, loading: false });
+      })
+      .catch(
+        () =>
+          on &&
+          set({
+            data: FEATURED_REPOS.map((name) => ({
+              name,
+              description: note(name, null),
+              url: `https://github.com/${user}/${name}`,
+              language: null,
+              pushedAt: null,
+            })),
+            error: null,
+            loading: false,
+          })
+      );
     return () => {
       on = false;
     };
@@ -391,15 +429,21 @@ function Contact({ p }) {
         <h2>Birlikte bir şey yapalım</h2>
         <p className="big">İş fırsatı, proje ya da sadece bir soru için yazabilirsin.</p>
         <ul className="links">
-          <li>
-            <a href={`mailto:${p.email}`}>{p.email}</a>
-          </li>
-          <li>
-            <a href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>
-          </li>
-          <li>
-            <a href={p.github} target="_blank" rel="noreferrer">github.com/{p.githubUser}</a>
-          </li>
+          {p.email && (
+            <li>
+              <a href={`mailto:${p.email}`}>{p.email}</a>
+            </li>
+          )}
+          {p.phone && (
+            <li>
+              <a href={`tel:${p.phone.replace(/\s/g, "")}`}>{p.phone}</a>
+            </li>
+          )}
+          {p.github && (
+            <li>
+              <a href={p.github} target="_blank" rel="noreferrer">github.com/{p.githubUser}</a>
+            </li>
+          )}
         </ul>
       </div>
       <form onSubmit={submit} noValidate>
@@ -433,7 +477,7 @@ function Contact({ p }) {
 }
 
 export default function App() {
-  const p = PROFILE;
+  const p = { focus: [], skills: [], experience: [], education: [], ...PROFILE };
   useFx(0);
 
   return (
